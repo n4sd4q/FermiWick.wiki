@@ -3,7 +3,7 @@ sector with fixed quantum numbers: a model written as on paper is solved exactly
 symbolic result can be checked. Every block on this page runs after
 
 ```mathematica
-Needs["FermiWick`"]; Needs["FermiWick`Fock`"]
+Needs["FermiWick`"]
 ```
 
 ## Spaces and sectors
@@ -22,6 +22,31 @@ space = FockSpace[Range[4]];
 
 `"Counts" -> {{modes, n}, ...}` fixes the number of particles in any set of modes. `FockSpace[sites, "Orbitals" -> {...}]`
 has the modes `c[i, o, s]`, and `"Spins" -> None` gives spinless modes `c[i]`.
+
+### Several orbitals
+
+An orbital can also be a site of its own, with a name such as `d[i, m]` for the orbital `m` of the atom `i`. Densities,
+spins and pairs are then those of an orbital, and the interaction of an atom with Hund's coupling is written as on paper,
+
+$$H=U\sum_mD_m+\sum_{m\lt l}\left[\left(U-\frac{5J}{2}\right)n_mn_l-2J\thinspace \mathbf S_m\cdot\mathbf S_l+J\thinspace (B^\dagger_mB_l+B^\dagger_lB_m)\right]$$
+
+```mathematica
+atom[i_] := U Sum[DOp[d[i, m]], {m, 3}] + Sum[(U - 5 J/2) nTotOp[d[i, m]] ** nTotOp[d[i, l]] -
+     2 J SdotS[d[i, m], d[i, l]] + J PlusHC[Bdag[d[i, m]] ** B[d[i, l]]], {m, 3}, {l, m + 1, 3}];
+two = FockSector[FockSpace[Table[d[1, m], {m, 3}]], "N" -> 2];
+Tally[Simplify[Eigenvalues[Normal[FockMatrix[atom[1], two]]]]]
+```
+
+$$\left(
+\begin{array}{cc}
+ U-3 J & 9 \\
+ U-J & 5 \\
+ 2 J+U & 1 \\
+\end{array}
+\right)$$
+
+With two electrons in three orbitals the lowest level has nine states, three for the spin and three for the orbitals: the
+largest spin, as in Hund's first rule.
 
 ## The Hubbard dimer, analytically
 
@@ -154,7 +179,7 @@ orbital onto the other).
 ## With numbers
 
 `LowestStates[H, k]` gives the `k` lowest energies and states of a matrix with numbers, dense or (on large sectors) by
-Arnoldi, and `StateToKet` writes them:
+the Lanczos and Arnoldi methods, and `StateToKet` writes them:
 
 ```mathematica
 {energies, states} = LowestStates[FockMatrix[dimer /. {t -> 1, U -> 4}, sector], 1];
@@ -180,8 +205,72 @@ Table[FockExpectation[SdotS[1, 1 + d], First[states], ringSector], {d, 5}]
 {-0.322566, 0.103488, -0.107313, 0.0724331, -0.0859561}
 ```
 
-A ring of twelve sites (853 776 states) is written as a matrix in about four seconds; above `$FockDenseLimit` the
-lowest states are found by Arnoldi, with degenerate multiplets complete.
+A ring of twelve sites has 853 776 states. Above `$FockDenseLimit` the ground state is found by the Lanczos recursion, and
+several states by Arnoldi, with degenerate multiplets complete.
+
+## The spectral function of a larger cluster
+
+With a sector in place of the space, `LehmannGreen[H, sector, modes]` is the Green's function in the ground state of that sector.
+It is found by the Lanczos recursion, from matrices on the sector and on its neighbours only, so that it reaches the clusters
+where a ground state can be found. A mode may be a linear combination of the operators `c`: here the one with momentum $k$ on
+a ring of eight sites, whose half-filled sector has 4900 states. `SpectralFunction[g, ω, η]` is $-\mathrm{Im}\thinspace\mathrm{Tr}\thinspace G(\omega+i\eta)/\pi$:
+
+```mathematica
+eight = FockSector[FockSpace[Range[8]], "N" -> 8, "Sz" -> 0];
+mode[k_] := Sum[E^(-I k j) c[j, SpinUp], {j, 8}]/Sqrt[8];
+bands = Table[LehmannGreen[N[ring[8] - 2 Sum[nTotOp[i], {i, 8}]], eight, {mode[k]}], {k, {0, Pi/2, Pi}}];
+SpectralFunction[#, {-3., 0., 3.}, 0.2] & /@ bands
+```
+
+```text
+{{0.171824, 0.0100051, 0.0071566}, {0.0213441, 0.0511804, 0.0213441}, {0.0071566, 0.0100051, 0.171824}}
+```
+
+At $k=0$ the weight is below the gap, at $k=\pi$ above it, at $k=\pi/2$ half and half. The number of steps of the recursion is
+`"Steps"` (200): more of them for a smaller broadening.
+
+### Momenta between those of the cluster
+
+A ring of $L$ sites has only $L$ momenta. Any other is reached by twisted boundary conditions
+([D. Poilblanc, Phys. Rev. B 44, 9562 (1991)](https://doi.org/10.1103/PhysRevB.44.9562)): with the phase $e^{ik}$ on every bond the mode with
+zero momentum on the cluster has momentum $k$. The pole nearest to $\omega=0$ on each side, at $k=\pi/3$:
+
+```mathematica
+twisted[k_] := -Sum[PlusHC[E^(I k) cDag[i, s] ** c[Mod[i, 8] + 1, s]], {i, 8}, {s, $Spins}] + 2 Sum[(nTotOp[i] - 1)^2, {i, 8}];
+g = LehmannGreen[N[twisted[Pi/3]], eight, {mode[0]}];
+{Max[Select[g["Poles"], # < 0 &]], Min[Select[g["Poles"], # > 0 &]]}
+```
+
+```text
+{-1.27879, 2.24635}
+```
+
+### In two dimensions: which clusters?
+
+A periodic cluster of the square lattice is a square whose sides are two vectors of the lattice, $(a,b)$ and $(-b,a)$: it has $a^2+b^2$
+sites and may be tilted with respect to the bonds. Not all are good at half filling:
+
+| Sites | Sides | |
+|---|---|---|
+| 4 | (2, 0) | every bond is counted twice: the neighbours on the two sides are the same site |
+| 8 | (2, 2) | |
+| 9 | (3, 0) | an odd number of electrons, and a period of three sites: no antiferromagnetic order |
+| 10 | (3, 1) | |
+| 16 | (4, 0) | 1.7×10⁸ states: it needs the symmetries of the lattice, which are not used here |
+
+So the clusters to use are those of eight and of ten sites. Ten is the easier one to write: numbering the sites along a row, the
+neighbours of the site $i$ are $i\pm1$ on its row and $i\pm3$ on its column, all modulo 10:
+
+```mathematica
+ten[{kx_, ky_}] := -Sum[PlusHC[E^(I kx) cDag[i, s] ** c[Mod[i + 1, 10], s] + E^(I ky) cDag[i, s] ** c[Mod[i + 3, 10], s]],
+     {i, 0, 9}, {s, $Spins}] + 4 Sum[(nTotOp[i] - 1)^2, {i, 0, 9}];
+half = FockSector[FockSpace[Range[0, 9]], "N" -> 10, "Sz" -> 0];
+{half["Dimension"], First[First[LowestStates[FockMatrix[N[ten[{0, 0}]], half], 1]]]}
+```
+
+```text
+{63504, -5.10409}
+```
 
 ## A spin model, in its own space
 
@@ -195,6 +284,35 @@ spins = FockSector[FockSpace[Range[10]], "Sz" -> 0, "Counts" -> Table[{{c[i, Spi
 
 ```text
 {252, -4.51545}
+```
+
+## Entanglement
+
+`EntanglementEntropy[v, sector, sites]` is the von Neumann entropy of some sites in the state `v`, from their `ReducedDensityMatrix`, with the signs that come from the fermions of the other sites. A site of the Hubbard ring at
+half filling goes from the four states of a metal, $\log4$, to the two of a spin, $\log2$:
+
+```mathematica
+hubbardRing[U_] := -Sum[PlusHC[cDag[i, s] ** c[Mod[i, 6] + 1, s]], {i, 6}, {s, $Spins}] + U/2 Sum[(nTotOp[i] - 1)^2, {i, 6}];
+six = FockSector[FockSpace[Range[6]], "N" -> 6, "Sz" -> 0];
+entropy[U_] := EntanglementEntropy[LowestStates[FockMatrix[N[hubbardRing[U]], six], 1][[2, 1]], six, {1}];
+Round[{entropy[0], entropy[4], entropy[100], Log[4.], Log[2.]}, 0.0001]
+```
+
+```text
+{1.3863, 1.2227, 0.698, 1.3863, 0.6931}
+```
+
+## Pauli strings
+
+`ToPauliStrings` writes an operator with the Pauli matrices of the Jordan–Wigner transformation, one for each mode of the space, as one does to put it on a quantum computer; `FromPauliStrings` is the inverse, and turns a spin chain into
+fermions. The hopping and the repulsion of a Hubbard dimer:
+
+```mathematica
+ToPauliStrings[-t Sum[PlusHC[cDag[1, s] ** c[2, s]], {s, $Spins}] + U DOp[1], FockSpace[{1, 2}]] // InputForm
+```
+
+```text
+<|"IIII" -> U/4, "IXZX" -> -1/2*t, "IYZY" -> -1/2*t, "IZII" -> -1/4*U, "XZXI" -> -1/2*t, "YZYI" -> -1/2*t, "ZIII" -> -1/4*U, "ZZII" -> U/4|>
 ```
 
 ## Thermodynamics and the Green's function, with numbers

@@ -5,7 +5,7 @@ FermiWick needs Mathematica 13.0 or later and nothing else. Install the paclet o
 
 <!-- not run -->
 ```mathematica
-PacletInstall["https://github.com/n4sd4q/FermiWick/releases/download/v0.6.0/FermiWick-0.6.0.paclet"]
+PacletInstall["https://github.com/n4sd4q/FermiWick/releases/download/v0.7.0/FermiWick-0.7.0.paclet"]
 ```
 
 Without a connection, download the `.paclet` file from the release page and give `PacletInstall` its path.
@@ -18,16 +18,15 @@ In every session:
 Needs["FermiWick`"]
 ```
 
-and, when needed, the two modules:
+The matrices (``FermiWick`Fock` ``) and the Gutzwiller projectors (``FermiWick`Gutzwiller` ``) are modules, which load by
+themselves when one of their functions is first used; `Needs` loads them by hand. The version in use is
 
 ```mathematica
-Needs["FermiWick`Fock`"];         (* matrices and exact diagonalisation *)
-Needs["FermiWick`Gutzwiller`"];   (* Gutzwiller projectors *)
 $FermiWickVersion
 ```
 
 ```text
-0.6.0
+0.7.0
 ```
 
 The guided tour, a notebook to run cell by cell, comes with the paclet:

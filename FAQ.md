@@ -12,7 +12,14 @@ Needs["FermiWick`"]
 | read a result as densities and spins | `ToSpinChargeBasis` (and back: `ToLadderBasis`) |
 | take an expectation value in a Gaussian state | `WickVEV` |
 | decouple an interaction | `MeanField`, then `OperatorCoefficients` for the fields |
-| solve a cluster exactly | `FockMatrix`, `LowestStates`, `FockExpectation` (``FermiWick`Fock` ``) |
+| solve a mean field self-consistently | `SelfConsistentState` |
+| find the quasiparticles of a quadratic Hamiltonian, or its state | `BdGMatrix`, `GaussianState` |
+| solve a cluster exactly | `FockMatrix`, `LowestStates`, `FockExpectation` |
+| find the steady state of an open system | `LindbladVEV`; `EquationsOfMotion` |
+| find the entanglement of some sites | `EntanglementEntropy`, `ReducedDensityMatrix` |
+| write an operator with Pauli matrices | `ToPauliStrings` (and back: `FromPauliStrings`) |
+| find a Green's function or a spectral function | `LehmannGreen`, `GreenMatrix`, `SpectralFunction` |
+| find the effective Hamiltonian at strong coupling | `SchriefferWolff` |
 | write LaTeX | `ToTeX`, `WickTeX` |
 
 ## Why does `c[i, s] ** cDag[j, s]` give no delta?
@@ -62,9 +69,17 @@ $$0$$
 
 ## How large a cluster can I diagonalise?
 
-Sectors of up to about a million states: a Hubbard ring of twelve sites at half filling (853 776 states) is written as
-a matrix in about four seconds, and its ground state found by Arnoldi. Lattice symmetries (momentum, point group) are
-not used.
+Sectors of up to about a million states. For the Hubbard model at half filling these are clusters of up to twelve sites, in one
+dimension or in two: 4900 states for eight sites, 63 504 for ten, 853 776 for twelve. The ground state of twelve sites fits in
+about one GB of memory; its Green's function needs the matrices with one electron more and one less too, so that ten sites are more
+comfortable. Sixteen sites (4×4) would have 1.7×10⁸ states: lattice symmetries (momentum, point group), which would be needed
+there, are not used.
+
+## Why eight and ten sites on a square lattice, and not nine?
+
+A periodic cluster need not have its sides along the bonds: squares with sides $(2,2)$ and $(3,1)$ have eight and ten sites and cover
+the plane as well. Nine sites have an odd number of electrons at half filling, and a period of three that frustrates the
+antiferromagnetic order ([Exact diagonalisation](Exact-Diagonalisation#in-two-dimensions-which-clusters)).
 
 ## How do I cite FermiWick?
 
